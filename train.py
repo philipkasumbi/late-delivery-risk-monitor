@@ -141,25 +141,6 @@ feature_ranges = {
     
 }
 
-# reference data 
-reference_data = {
-    "feature_ranges":feature_ranges,
-    "promised_days_groups":promised_days_groups,
-    "continous_feature_bins":continous_feature_bins,
-    "multi_value_shares":multi_value_shares,
-    "missing_value_shares":missing_value_shares,
-}
-
-np.save("artifacts/training_scores.npy",training_scores)
-
-with open("artifacts/reference_data.json","w",encoding="utf-8") as f:
-    json.dump(reference_data,f,indent=4)
-
-
-with open("artifacts/reference_data.json","r",encoding="utf-8") as file:
-    loaded_references = json.load(file)
-
-# print(loaded_references.keys())
 
 # establish the alert cutoff
 oof_probs = np.load("artifacts/oof_probs.npy")
@@ -223,6 +204,8 @@ precision_values_30 = []
 recall_values_30 = []
 lift_values_30 = []
 
+fold_cutoffs = []
+
 for train,validation in tscv.split(X_train):
     X_training_fold = X_train.iloc[train]
     X_validation_fold = X_train.iloc[validation]
@@ -275,6 +258,9 @@ for train,validation in tscv.split(X_train):
     lift_values_10.append(lift_10)
     lift_values_20.append(lift_20)
     lift_values_30.append(lift_30)
+
+    fold_cutoff = np.quantile(y_validation_fold_prediction,0.80)
+    fold_cutoffs.append(fold_cutoff)
 
     print(f"Train:{len(X_training_fold)}",f"Validation: {len(X_validation_fold)}",f"Average Precision: {avp:.3f}",f"Lift: {ratio:.3f}",f"Actual Late rate: {actual_late_rate:.3f}")
     
@@ -335,4 +321,29 @@ print(mean_std_budget)
 # does 30% precision remain close to 10%? no, diffrence of 3.68%
 
 
+# median reference cutoff
+# 80th percentile score in each of the 5 validation folds 
+starting_cutoff = np.median(fold_cutoffs)
 
+
+# reference data 
+reference_data = {
+    "feature_ranges":feature_ranges,
+    "promised_days_groups":promised_days_groups,
+    "continous_feature_bins":continous_feature_bins,
+    "multi_value_shares":multi_value_shares,
+    "missing_value_shares":missing_value_shares,
+    "reference_cutoff":float(starting_cutoff)
+}
+
+np.save("artifacts/training_scores.npy",training_scores)
+
+with open("artifacts/reference_data.json","w",encoding="utf-8") as f:
+    json.dump(reference_data,f,indent=4)
+
+
+with open("artifacts/reference_data.json","r",encoding="utf-8") as file:
+    loaded_references = json.load(file)
+
+# print(loaded_references.keys())
+print(average_precision)
