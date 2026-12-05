@@ -56,7 +56,7 @@ A fixed probability threshold failed to transfer from validation to the test per
 
 **State.** The window is saved to disk (a small file or a SQLite table), so a restart does not reset it. The service assumes a single worker process, because two workers would each keep a different window.
 
-**Choosing X.** Precision and recall are computed at 10%, 20% and 30% budgets on the pooled out-of-fold predictions from Project 1, and X is chosen from those numbers and confirmed with the business.
+**Choosing X.** The default budget is 20%, chosen from the within-fold evaluation (budget_evaluation.md): lift 1.77, recall 35%, and every slice up to 20% has a lift above 1.4. The budget is a configuration setting, and the final value depends on the cost ratio between a premium upgrade and a late delivery.
 
 **Consequences of a moving cutoff:**
 - The flagged share is constant by design, so it is not a drift signal. The monitor tracks the **cutoff value** (against the reference cutoff) and the score distribution instead.
@@ -108,9 +108,8 @@ Every request is appended to a log file (JSON lines or SQLite) with: timestamp, 
 - The monitor is an early-warning system, not proof that the model is accurate or inaccurate.
 
 ## 8. Open decisions
-
-- Flagging budget X (from the out-of-fold evidence, confirmed with the business).
+- Flagging budget: default 20%, to be confirmed with the business once the cost of a premium upgrade against a late delivery is known
 - Window size N and the minimum before switching to the rolling cutoff. A starting point is about one week of 2018 order volume.
 - Minimum window size for the drift monitor.
 - Limits for the share-based measures and the cutoff ratio.
-- Confirm the provisional upper limits for `promised_days` and `dist_km_max` against the training data.
+- Confirm the provisional upper limits for `promised_days` and `dist` against the training data.
