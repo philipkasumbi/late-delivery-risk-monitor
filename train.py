@@ -333,7 +333,8 @@ reference_data = {
     "continous_feature_bins":continous_feature_bins,
     "multi_value_shares":multi_value_shares,
     "missing_value_shares":missing_value_shares,
-    "reference_cutoff":float(starting_cutoff)
+    "reference_cutoff":float(starting_cutoff),
+    "model_version":"1.0.0"
 }
 
 np.save("artifacts/training_scores.npy",training_scores)
