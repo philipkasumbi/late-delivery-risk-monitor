@@ -5,6 +5,7 @@ import json
 from app.schemas import OrderFeatures,PredictionResponse
 import pandas as pd
 import numpy as np
+from datetime import datetime,timezone
 
 
 @asynccontextmanager
@@ -26,7 +27,6 @@ async def lifespan(app: FastAPI):
     app.state.score_window = []
     app.state.window_size = 100
     app.state.alert_budget = 0.20
-
 
     yield
 
@@ -105,6 +105,20 @@ def predict(order_feature: OrderFeatures):
         "model_version":app.state.model_version
     }
 
+    logging_record ={
+        "time recorded": datetime.now(timezone.utc).isoformat(),
+        "order_id":order_feature.order_id,
+        "late probability": result["late_probability"],
+        "cut off used": result["cutoff_used"],
+        "cut off source": result["cutoff_source"],
+        "flagged": bool(result["flagged"]),
+        "model version": result["model_version"]
+    }
+
+    with open("logs/prediction_logs.jsonl","a",encoding="utf-8") as file:
+        file.write(json.dumps(logging_record,ensure_ascii=False) + "\n")
+
+    print("order logged successifully!")
     return result
 
 @app.get('/debug/window')
