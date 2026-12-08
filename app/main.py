@@ -4,6 +4,8 @@ import joblib
 import json
 from app.schemas import OrderFeatures,PredictionResponse
 import pandas as pd
+import numpy as np
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -19,6 +21,12 @@ async def lifespan(app: FastAPI):
 
     reference_cutoff = reference_data["reference_cutoff"]
     app.state.reference_cutoff = reference_cutoff
+
+    # rolling window 
+    app.state.score_window = []
+    app.state.window_size = 100
+    app.state.alert_budget = 0.20
+
 
     yield
 
@@ -44,10 +52,15 @@ def get_health(request: Request):
     response = request.app.state
     model_loaded = response.model is not None
 
+    if len(response.score_window) == response.window_size:
+        cutoff_source = "rolling"
+    else:
+        cutoff_source = "reference"
+
     result = {
         "status": "ok",
         "model_version": response.model_version,
-        "cutoff_source":"reference",
+        "cutoff_source":cutoff_source,
         "model_loaded":model_loaded
         }
 
@@ -71,14 +84,39 @@ def predict(order_feature: OrderFeatures):
 
 
     probability = app.state.model.predict_proba(df)[0,1]
-    flagged = (probability >= app.state.reference_cutoff)
+
+    if len(app.state.score_window) < app.state.window_size:
+        flagged = (probability >= app.state.reference_cutoff)
+        app.state.score_window.append(probability)
+        cutoff_source = "reference"
+
+    else:    
+        rolling_cutoff = np.percentile(app.state.score_window, 100 *(1-app.state.alert_budget))
+        flagged = (probability >= rolling_cutoff)
+        app.state.score_window.append(probability)
+        app.state.score_window.pop(0)
+        cutoff_source = "rolling"
 
     result = {
         "late_probability":probability,
         "flagged":flagged,
         "cutoff_used":app.state.reference_cutoff,
-        "cutoff_source":"reference",
+        "cutoff_source":cutoff_source,
         "model_version":app.state.model_version
     }
 
     return result
+
+@app.get('/debug/window')
+def window(request: Request):
+    score_window_length = len(request.app.state.score_window)
+    window_size = request.app.state.window_size
+
+    result = {
+        "window_length": score_window_length,
+        "window_size": window_size
+    }
+
+    return result
+
+
