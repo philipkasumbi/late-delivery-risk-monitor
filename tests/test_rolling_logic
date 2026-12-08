@@ -1,0 +1,50 @@
+import random 
+import numpy as np
+
+# cutoff source as rolling 
+score_window = []
+
+for _ in range(100):
+    prediction = random.random()
+    score_window.append(prediction)
+
+print(f"Older prediction before popping: {score_window[0]}")
+cutoff = np.percentile(score_window,80)
+print(f"Cutoff: {cutoff}")
+
+
+incoming_extra_order= random.random()
+if incoming_extra_order >= cutoff:
+    flagged = True
+   
+else:
+    flagged = False
+
+source = "rolling"
+score_window.append(incoming_extra_order)
+score_window.pop(0)
+
+print(f"Older prediction after popping: {score_window[0]}")
+print(f"source: {source}",f"Flagged: {flagged}")
+print(len(score_window))
+
+# cut off source as reference 
+score_window1 = []
+cutoff1 = 0.057638
+
+for _ in range(50):
+    prediction = random.random()
+    score_window1.append(prediction)
+
+print(len(score_window1))
+incoming_extra_order= random.random()
+if incoming_extra_order >= cutoff1:
+    flagged1 = True
+   
+else:
+    flagged1 = False
+
+source1 = "reference"
+score_window1.append(incoming_extra_order)
+print(len(score_window1))
+print(f"source: {source1}",f"Flagged: {flagged1}")
