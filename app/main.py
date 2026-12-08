@@ -112,7 +112,15 @@ def predict(order_feature: OrderFeatures):
         "cut off used": result["cutoff_used"],
         "cut off source": result["cutoff_source"],
         "flagged": bool(result["flagged"]),
-        "model version": result["model_version"]
+        "model version": result["model_version"],
+        "promised_days": order_feature.promised_days,
+        "n_items":order_feature.n_items,
+        "n_sellers":order_feature.n_sellers,
+        "total_freight":order_feature.total_freight,
+        "total_price":order_feature.total_price,
+        "total_weight_g":order_feature.total_weight_g,
+        "dist":order_feature.dist,
+        "weight_missing":order_feature.total_weight_g is None
     }
 
     with open("logs/prediction_logs.jsonl","a",encoding="utf-8") as file:
