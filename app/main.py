@@ -6,7 +6,7 @@ from app.schemas import OrderFeatures,PredictionResponse
 import pandas as pd
 import numpy as np
 from datetime import datetime,timezone
-
+from app.monitoring import calculate_psi
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -27,6 +27,10 @@ async def lifespan(app: FastAPI):
     app.state.score_window = []
     app.state.window_size = 100
     app.state.alert_budget = 0.20
+
+    # drift monitor
+    app.state.feature_window = []
+    app.state.feature_window_size = 500
 
     yield
 
@@ -97,6 +101,28 @@ def predict(order_feature: OrderFeatures):
         app.state.score_window.pop(0)
         cutoff_source = "rolling"
 
+    # drift monitor 
+    features = {
+        "promised_days":order_feature.promised_days,
+        "n_items":order_feature.n_items,
+        "n_sellers":order_feature.n_sellers,
+        "total_freight":order_feature.total_freight,
+        "total_price":order_feature.total_price,
+        "total_weight_g":order_feature.total_weight_g,
+        "dist":order_feature.dist,
+        "weight_missing": order_feature.total_weight_g is None
+        }
+    
+    if len(app.state.feature_window) < app.state.feature_window_size:
+        flagged = (probability >= app.state.reference_cutoff)
+        app.state.feature_window.append(features)
+    
+    else:    
+        flagged = (probability >= app.state.reference_cutoff)
+        app.state.feature_window.append(features)
+        app.state.feature_window.pop(0)
+        
+
     result = {
         "late_probability":probability,
         "flagged":flagged,
@@ -127,6 +153,8 @@ def predict(order_feature: OrderFeatures):
         file.write(json.dumps(logging_record,ensure_ascii=False) + "\n")
 
     print("order logged successifully!")
+
+    # print(app.state.feature_window)
     return result
 
 @app.get('/debug/window')
@@ -134,11 +162,35 @@ def window(request: Request):
     score_window_length = len(request.app.state.score_window)
     window_size = request.app.state.window_size
 
+    # drift monitor
+    feature_window_length = len(request.app.state.feature_window)
+    feature_window_size = request.app.state.feature_window_size
+
     result = {
         "window_length": score_window_length,
-        "window_size": window_size
+        "window_size": window_size,
+        "feature_windows_length": feature_window_length,
+        "feature_window_size":feature_window_size
     }
 
     return result
+
+@app.get("/monitor/drift")
+def get_drift(request: Request):
+    response = request.app.state
+    psi = calculate_psi(response.reference_data,response.feature_window)
+
+    if psi < 0.10:
+        status = "Stable"
+    elif psi < 0.25:
+        status = "Warning"
+    else:
+        status = "Alarm"
+
+
+    return {
+        "psi": psi,
+        "status":status
+        }
 
 
