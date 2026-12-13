@@ -1,4 +1,6 @@
 from app.schemas import OrderFeatures
+import pytest
+from pydantic import ValidationError
 
 order = OrderFeatures(
     order_id="ORDER_001",
@@ -10,7 +12,9 @@ order = OrderFeatures(
     total_weight_g=450.0,
     dist=1200.0
 )
-bad_order = OrderFeatures(
+
+with pytest.raises(ValidationError) as exc_info:
+    bad_order = OrderFeatures(
     order_id="ORDER_001",
     promised_days= 25,
     n_items=2,
@@ -21,6 +25,6 @@ bad_order = OrderFeatures(
     dist=1200.0,
 )
 
+assert "greater than 0" in str(exc_info.value)
 
 print(order)
-print(bad_order)
